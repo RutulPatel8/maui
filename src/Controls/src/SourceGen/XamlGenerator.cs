@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -459,12 +458,15 @@ $"""
 			throw new InvalidOperationException("Project item or target path is null");
 		}
 
-		var prefix = Path.GetDirectoryName(relativePath).Replace(Path.DirectorySeparatorChar, '_').Replace(':', '_');
-		if (!string.IsNullOrEmpty(prefix))
-			prefix += "_";
-		var fileNameNoExtension = Path.GetFileNameWithoutExtension(relativePath);
-		var kind = projectItem.Kind.ToLowerInvariant() ?? "unknown-kind";
-		return $"{prefix}{fileNameNoExtension}.{kind}.{suffix}.cs";
+		return GetHintName(relativePath, suffix);
+	}
+
+	private static string GetHintName(string path, string suffix)
+	{
+		// Escape underscores before separators so a file named Views_Foo.xaml
+		// cannot share a hint name with Views/Foo.xaml.
+		var encodedPath = path.Replace("_", "_u").Replace("\\", "_s").Replace("/", "_s").Replace(":", "_c");
+		return $"{encodedPath}.{suffix}.cs";
 	}
 
 	private static string? GenerateGlobalXmlns(SourceProductionContext sourceProductionContext, AssemblyAttributes xmlnsCache)
@@ -725,7 +727,7 @@ $"""
 	static void GenerateCssCodeBehind(ProjectItem projItem, SourceProductionContext sourceProductionContext)
 	{
 		var sb = new StringBuilder();
-		var hintName = $"{(string.IsNullOrEmpty(Path.GetDirectoryName(projItem.TargetPath)) ? "" : Path.GetDirectoryName(projItem.TargetPath) + Path.DirectorySeparatorChar)}{Path.GetFileNameWithoutExtension(projItem.TargetPath)}.{projItem.Kind.ToLowerInvariant()}.sg.cs".Replace(Path.DirectorySeparatorChar, '_');
+		var hintName = GetHintName(projItem.TargetPath ?? throw new InvalidOperationException("CSS target path is null"), "sg");
 
 		if (projItem.ManifestResourceName != null && projItem.TargetPath != null)
 		{
